@@ -1,7 +1,7 @@
 {
   "name": "progress-image-server",
   "version": "1.0.0",
-  "type": "module", // 新增这一行！
+  "type": "module",
   "dependencies": {
     "jimp": "^0.22.12",
     "dayjs": "^1.11.10"
