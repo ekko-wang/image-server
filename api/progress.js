@@ -1,8 +1,9 @@
-// api/progress.js - Vercel原生Serverless函数格式
-import Jimp from 'jimp';
-import dayjs from 'dayjs';
+const express = require('express');
+const Jimp = require('jimp');
+const dayjs = require('dayjs');
+const app = express();
 
-// 圆点样式配置
+// 保留所有原有配置（DOT_CONFIG、hexToRgb、getStatus等）
 const DOT_CONFIG = {
   size: 16,
   margin: 8,
@@ -14,7 +15,6 @@ const DOT_CONFIG = {
   }
 };
 
-// 十六进制颜色转Jimp兼容格式
 function hexToRgb(hex) {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
@@ -22,22 +22,19 @@ function hexToRgb(hex) {
   return Jimp.rgbaToInt(r, g, b, 255);
 }
 
-// Vercel原生函数入口（核心：导出default fetch函数）
-export default async function handler(request) {
+// 核心接口逻辑（完全保留原有代码）
+app.get('/', async (req, res) => { // 注意：Vercel的api目录下，路径是/而不是/progress.png
   try {
-    const url = new URL(request.url);
-    const startDate = url.searchParams.get('startDate');
-    const endDate = url.searchParams.get('endDate');
-    const viewType = url.searchParams.get('viewType');
+    const { startDate, endDate, viewType } = req.query;
     let timeUnits = [];
     const today = dayjs().format('YYYY-MM-DD');
 
-    // 1. 模式判断：自定义日期 / 年度进度
+    // 1. 模式判断：自定义日期 / 年度进度（完全保留原有逻辑）
     if (startDate && endDate) {
       const start = dayjs(startDate, 'YYYYMMDD');
       const end = dayjs(endDate, 'YYYYMMDD');
       if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
-        throw new Error('日期参数错误（格式：YYYYMMDD）');
+        throw new Error('日期参数错误');
       }
       let current = start;
       while (current.isBefore(end) || current.isSame(end)) {
@@ -64,14 +61,10 @@ export default async function handler(request) {
           current = current.add(1, 'week');
           weekIndex++;
         }
-      } else {
-        throw new Error('viewType仅支持day/week');
-      }
-    } else {
-      throw new Error('请传入有效参数：startDate+endDate（YYYYMMDD） 或 viewType（day/week）');
-    }
+      } else throw new Error('viewType仅支持day/week');
+    } else throw new Error('请传入有效参数：startDate+endDate 或 viewType');
 
-    // 2. 计算画布尺寸
+    // 2. 计算画布尺寸（完全保留）
     const { size, margin, maxWidth } = DOT_CONFIG;
     const dotTotalSize = size + margin;
     const dotsPerRow = Math.floor(maxWidth / dotTotalSize);
@@ -79,7 +72,7 @@ export default async function handler(request) {
     const canvasWidth = Math.min(timeUnits.length * dotTotalSize, maxWidth);
     const canvasHeight = totalRows * dotTotalSize;
 
-    // 3. 创建图片
+    // 3. 创建图片（完全保留）
     const image = await Jimp.create(canvasWidth, canvasHeight, 0xf5f5f5ff);
     const colorMap = {
       past: hexToRgb(DOT_CONFIG.colors.past),
@@ -87,7 +80,7 @@ export default async function handler(request) {
       future: hexToRgb(DOT_CONFIG.colors.future)
     };
 
-    // 4. 绘制圆点
+    // 4. 绘制圆点（完全保留）
     timeUnits.forEach((status, index) => {
       const row = Math.floor(index / dotsPerRow);
       const col = index % dotsPerRow;
@@ -121,20 +114,16 @@ export default async function handler(request) {
       }
     });
 
-    // 5. 返回图片流（Vercel原生Response格式）
+    // 5. 返回图片流（完全保留）
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-cache');
     const buffer = await image.getBufferAsync(Jimp.MIME_PNG);
-    return new Response(buffer, {
-      headers: {
-        'Content-Type': 'image/png',
-        'Cache-Control': 'no-cache'
-      }
-    });
+    res.send(buffer);
 
   } catch (error) {
-    // 返回错误信息
-    return new Response(`错误：${error.message}`, {
-      status: 400,
-      headers: { 'Content-Type': 'text/plain' }
-    });
+    res.status(400).send(`参数错误: ${error.message}`);
   }
-}
+});
+
+// 关键：Vercel需要导出app，而不是手动listen
+module.exports = app;
