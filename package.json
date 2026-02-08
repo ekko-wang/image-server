@@ -1,0 +1,9 @@
+{
+  "name": "progress-image-server",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.18.2",
+    "jimp": "^0.22.12",
+    "dayjs": "^1.11.10"
+  }
+}
